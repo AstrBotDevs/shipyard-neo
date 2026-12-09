@@ -18,6 +18,7 @@ services:
     image: shipyard-neo/gull:dev
     container_name: shipyard-dev-gull
     restart: unless-stopped
+    init: true
     environment:
       - GULL_MODE=shared
       - GULL_CDP_PORT=9222

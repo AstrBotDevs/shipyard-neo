@@ -24,6 +24,7 @@ services:
     image: ghcr.io/astrbotdevs/shipyard-neo-gull:latest
     container_name: bay-gull
     restart: unless-stopped
+    init: true
     environment:
       - GULL_MODE=shared
       - GULL_CDP_PORT=9222
