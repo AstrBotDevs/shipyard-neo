@@ -329,8 +329,8 @@ async def _run_agent_browser(
             process.returncode or 0,
         )
 
-    except FileNotFoundError:
-        if cwd and not os.path.isdir(cwd):
+    except FileNotFoundError as exc:
+        if cwd and exc.filename == cwd:
             return "", f"Working directory not found: {cwd}", -1
         return "", "agent-browser not found. Is it installed?", -1
     except Exception as e:
