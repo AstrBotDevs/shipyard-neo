@@ -141,6 +141,21 @@ class TestExecuteBrowserFileNotFound:
         assert code == 127
         assert "not found" in stderr
 
+    async def test_missing_cwd_reports_working_directory(self, monkeypatch, tmp_path):
+        from app.session import execute_browser_raw
+
+        missing = str(tmp_path / "missing-cargo")
+
+        async def raise_file_not_found(*args, **kwargs):
+            raise FileNotFoundError(2, "No such file or directory", missing)
+
+        monkeypatch.setattr(asyncio, "create_subprocess_exec", raise_file_not_found)
+
+        _, stderr, code = await execute_browser_raw("s", ["get", "title"], cwd=missing)
+        assert code == 1
+        assert missing in stderr
+        assert "agent-browser binary not found" not in stderr
+
 
 class TestCheckChromiumHealth:
     """check_chromium_health probes CDP port."""
