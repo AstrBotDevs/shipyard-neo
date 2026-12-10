@@ -611,6 +611,31 @@ class TestK8sDriverDeleteVolume:
         assert mock_storage_v1.list_volume_attachment.await_count == 1
 
     @pytest.mark.asyncio
+    async def test_waiter_timeout_does_not_cancel_shared_list_for_other_waiters(self, driver):
+        """One caller timing out must not cancel a shared in-flight list for peers."""
+        mock_storage_v1 = AsyncMock()
+
+        async def slow_list():
+            await asyncio.sleep(0.08)
+            return self._attachment_list()
+
+        mock_storage_v1.list_volume_attachment.side_effect = slow_list
+        api_client = MagicMock()
+
+        with patch("app.drivers.k8s.k8s.client.StorageV1Api", return_value=mock_storage_v1):
+            short_waiter = asyncio.create_task(
+                driver._attached_nodes_for_pv(api_client, "pvc-1", timeout=0.02)
+            )
+            long_waiter = asyncio.create_task(
+                driver._attached_nodes_for_pv(api_client, "pvc-2", timeout=1.0)
+            )
+            with pytest.raises(TimeoutError):
+                await short_waiter
+            assert await long_waiter == []
+
+        assert mock_storage_v1.list_volume_attachment.await_count == 1
+
+    @pytest.mark.asyncio
     async def test_forbidden_attachment_list_still_deletes(self, driver):
         """A namespaced Role cannot list VolumeAttachments; keep working."""
         from kubernetes_asyncio.client import ApiException

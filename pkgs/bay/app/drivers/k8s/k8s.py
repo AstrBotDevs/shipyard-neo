@@ -129,8 +129,8 @@ class K8sDriver(Driver):
         self._api_client: ApiClient | None = None
         self._config_loaded = False
         # Shared in-flight VolumeAttachment list (see _list_volume_attachments).
-        self._attachment_lock = asyncio.Lock()
         self._attachment_inflight: asyncio.Task[object] | None = None
+        self._attachment_waiters = 0
 
     def _label(self, key: str) -> str:
         """Build label key with prefix (e.g., 'bay.session_id')."""
@@ -712,16 +712,23 @@ class K8sDriver(Driver):
         Teardowns that poll at the same moment share one in-flight request
         instead of each issuing its own every second.
         """
-        async with self._attachment_lock:
-            task = self._attachment_inflight
-            if task is None or task.done():
-                task = asyncio.create_task(self._fetch_volume_attachments(api_client))
-                self._attachment_inflight = task
+        task = self._attachment_inflight
+        if task is None or task.done():
+            task = asyncio.create_task(self._fetch_volume_attachments(api_client))
+            # Prevent "Task exception was never retrieved" if all waiters time out.
+            task.add_done_callback(lambda t: None if t.cancelled() else t.exception())
+            self._attachment_inflight = task
+            self._attachment_waiters = 0
+        self._attachment_waiters += 1
         try:
-            return await task
+            return await asyncio.shield(task)
         finally:
-            async with self._attachment_lock:
-                if self._attachment_inflight is task and task.done():
+            if self._attachment_inflight is task:
+                self._attachment_waiters -= 1
+                if task.done():
+                    self._attachment_inflight = None
+                elif self._attachment_waiters == 0:
+                    task.cancel()
                     self._attachment_inflight = None
 
     async def _fetch_volume_attachments(self, api_client: ApiClient) -> object:
