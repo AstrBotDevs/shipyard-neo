@@ -19,7 +19,7 @@ def validate_relative_path(path: str, *, field_name: str = "path") -> str:
 
     Rules:
     1. Must not be empty
-    2. Must not be absolute (start with /)
+    2. Must not be absolute (start with /), except the explicit /workspace alias
     3. Must not contain null bytes
     4. After normalization, must not escape workspace (start with ..)
 
@@ -57,6 +57,11 @@ def validate_relative_path(path: str, *, field_name: str = "path") -> str:
         )
 
     p = PurePosixPath(path)
+
+    # Accept explicit /workspace absolute prefix as an alias for the workspace root
+    # without touching relative "workspace/..." subdirectories.
+    if p.parts[:2] == ("/", "workspace"):
+        p = PurePosixPath(*p.parts[2:]) if len(p.parts) > 2 else PurePosixPath(".")
 
     # Check absolute path
     if p.is_absolute():

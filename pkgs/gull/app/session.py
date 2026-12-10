@@ -247,7 +247,13 @@ async def _run_parts(
             except Exception:
                 pass
         return "", "Command timed out", 124
-    except FileNotFoundError:
+    except FileNotFoundError as exc:
+        if cwd and exc.filename == cwd:
+            return (
+                "",
+                f"Working directory not found: {cwd} (check shared /cargos mount)",
+                1,
+            )
         return "", "agent-browser binary not found", 127
     except Exception as exc:
         return "", str(exc), 1

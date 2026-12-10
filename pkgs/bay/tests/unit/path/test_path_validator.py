@@ -91,9 +91,27 @@ class TestValidateRelativePath:
         assert exc.value.code == "invalid_path"
         assert exc.value.details["reason"] == "absolute_path"
 
-    def test_rejects_absolute_path_container_mount(self) -> None:
+    @pytest.mark.parametrize(
+        ("path", "expected"),
+        [
+            ("/workspace", "."),
+            ("/workspace/", "."),
+            ("/workspace/file.txt", "file.txt"),
+            ("/workspace//a/b.txt", "a/b.txt"),
+            ("workspace/file.txt", "workspace/file.txt"),
+        ],
+    )
+    def test_normalizes_workspace_root_alias_only(self, path: str, expected: str) -> None:
+        assert validate_relative_path(path) == expected
+
+    def test_rejects_traversal_through_workspace_alias(self) -> None:
         with pytest.raises(InvalidPathError) as exc:
-            validate_relative_path("/workspace/file.txt")
+            validate_relative_path("/workspace/../etc/passwd")
+        assert exc.value.details["reason"] == "path_traversal"
+
+    def test_rejects_sibling_workspace_prefix(self) -> None:
+        with pytest.raises(InvalidPathError) as exc:
+            validate_relative_path("/workspace2/file.txt")
         assert exc.value.details["reason"] == "absolute_path"
 
     def test_rejects_traversal_at_start(self) -> None:
