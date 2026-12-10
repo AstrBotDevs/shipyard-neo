@@ -41,6 +41,7 @@ RUN export HTTP_PROXY="${HTTP_PROXY}" HTTPS_PROXY="${HTTPS_PROXY}" \
     ca-certificates \
     curl \
     gnupg \
+    tini \
     && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/* \
@@ -81,7 +82,7 @@ ENV BAY_WORKSPACE_PATH=/workspace
 
 EXPOSE 8115
 
-ENTRYPOINT ["/app/entrypoint.sh"]
+ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/app/entrypoint.sh"]
 
 # Run directly from the venv — uv sync already completed during build.
 # Using uv run at runtime would trigger a re-sync that needs network access.
