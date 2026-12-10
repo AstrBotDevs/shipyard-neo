@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import APIRouter, Header, Query, Request
+from fastapi import APIRouter, Body, Header, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -76,11 +76,11 @@ def _cargo_to_response(cargo) -> CargoResponse:
 
 @router.post("", response_model=CargoResponse, status_code=201)
 async def create_cargo(
-    request: CreateCargoRequest,
     cargo_mgr: CargoManagerDep,
     idempotency_svc: IdempotencyServiceDep,
     owner: AuthDep,
     http_request: Request,
+    request: CreateCargoRequest | None = Body(default=None),
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ) -> CargoResponse | JSONResponse:
     """Create a new external cargo.
@@ -91,6 +91,7 @@ async def create_cargo(
     - Can be shared across multiple sandboxes
     - Supports Idempotency-Key header for safe retries
     """
+    request = request or CreateCargoRequest()
     # Validate size_limit_mb if provided (Pydantic handles range, but extra safety)
     if request.size_limit_mb is not None and not isinstance(request.size_limit_mb, int):
         raise ValidationError(

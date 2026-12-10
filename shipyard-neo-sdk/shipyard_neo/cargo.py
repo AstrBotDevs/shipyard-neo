@@ -47,7 +47,7 @@ class CargoManager:
 
         response = await self._http.post(
             "/v1/cargos",
-            json=body if body else None,
+            json=body,
             idempotency_key=idempotency_key,
         )
         return CargoInfo.model_validate(response)

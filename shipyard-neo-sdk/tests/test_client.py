@@ -989,3 +989,31 @@ class TestBayClient:
         requests = httpx_mock.get_requests()
         assert len(requests) == 1
         assert str(requests[0].url) == "http://localhost:8000/v1/sandboxes"
+
+    @pytest.mark.asyncio
+    async def test_cargo_create_sends_empty_json_object_by_default(self, httpx_mock):
+        """cargos.create() without options should send {} rather than an empty body."""
+        httpx_mock.add_response(
+            method="POST",
+            url="http://localhost:8000/v1/cargos",
+            json={
+                "id": "ws-123",
+                "managed": False,
+                "managed_by_sandbox_id": None,
+                "backend": "local",
+                "size_limit_mb": 1024,
+                "created_at": "2026-02-06T00:00:00Z",
+                "last_accessed_at": "2026-02-06T00:00:00Z",
+            },
+            status_code=201,
+        )
+
+        async with BayClient(
+            endpoint_url="http://localhost:8000",
+            access_token="test-token",
+        ) as client:
+            cargo = await client.cargos.create()
+            assert cargo.id == "ws-123"
+
+        req = httpx_mock.get_requests()[-1]
+        assert json.loads(req.content.decode("utf-8")) == {}
